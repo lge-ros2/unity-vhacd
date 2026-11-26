@@ -24,7 +24,7 @@ jobs:
       - name: Exported symbols
         run: |
           nm -D --defined-only build/liblge_vhacd.so
-          test -z "$(nm -D --defined-only build/liblge_vhacd.so | awk '$2 == "T" || $2 == "D" || $2 == "B" || $2 == "W" {print $3}' | grep -v '^lge_vhacd_' || true)"
+          test -z "$(nm -D --defined-only build/liblge_vhacd.so | awk '$2 == "T" || $2 == "D" || $2 == "B" || $2 == "W" {print $3}' | grep -v -e '^lge_vhacd_' -e '^vhacd_convexity$' || true)"
       - uses: actions/upload-artifact@v6
         with:
           name: linux-x86_64

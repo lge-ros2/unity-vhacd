@@ -1,6 +1,7 @@
 {
 	global:
 		lge_vhacd_*;
+		vhacd_convexity;
 	local:
 		*;
 };

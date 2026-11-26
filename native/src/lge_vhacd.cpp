@@ -192,4 +192,36 @@ void lge_vhacd_destroy(void* h) {
 	delete static_cast<Handle*>(h);
 }
 
+int vhacd_convexity(const float* pts, uint32_t nPts, const uint32_t* tris, uint32_t nTris, double* meshVolume, double* hullVolume) {
+	if (!pts || !tris || !meshVolume || !hullVolume || nPts < 4 || nTris < 4) {
+		return -1;
+	}
+	try {
+		std::vector<VHACD::Vertex> vertices;
+		vertices.reserve(nPts);
+		for (uint32_t i = 0; i < nPts; ++i) {
+			vertices.emplace_back(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
+		}
+		std::vector<VHACD::Triangle> triangles;
+		triangles.reserve(nTris);
+		for (uint32_t i = 0; i < nTris; ++i) {
+			const uint32_t a = tris[i * 3], b = tris[i * 3 + 1], c = tris[i * 3 + 2];
+			if (a >= nPts || b >= nPts || c >= nPts) {
+				return -1;
+			}
+			triangles.emplace_back(a, b, c);
+		}
+
+		VHACD::QuickHull qh;
+		if (qh.ComputeConvexHull(vertices, nPts) == 0) {
+			return -2;
+		}
+		*meshVolume = VHACD::ComputeMeshVolume(vertices, triangles);
+		*hullVolume = VHACD::ComputeMeshVolume(qh.GetVertices(), qh.GetIndices());
+		return 0;
+	} catch (...) {
+		return -4;
+	}
+}
+
 } // extern "C"

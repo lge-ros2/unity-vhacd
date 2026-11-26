@@ -76,6 +76,11 @@ LGE_VHACD_API int lge_vhacd_get_hull(void* h, uint32_t i, const double** pts, ui
 
 LGE_VHACD_API void lge_vhacd_destroy(void* h);
 
+// Volume of the closed triangle mesh (absolute signed-tetrahedron sum) and of its convex hull, without
+// voxelization. meshVolume / hullVolume close to 1 means the mesh is already convex. Stateless and
+// thread-safe. Added after ABI version 1 without changing existing entry points; older libraries lack it.
+LGE_VHACD_API int vhacd_convexity(const float* pts, uint32_t nPts, const uint32_t* tris, uint32_t nTris, double* meshVolume, double* hullVolume);
+
 #ifdef __cplusplus
 }
 #endif

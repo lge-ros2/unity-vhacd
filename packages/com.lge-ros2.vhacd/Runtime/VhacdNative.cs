@@ -37,5 +37,10 @@ namespace Lge.Vhacd
 
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
 		internal static extern void lge_vhacd_destroy(IntPtr handle);
+
+		// Added after ABI version 1 (additive); missing in libraries built before 0.1.1.
+		[DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+		internal static extern int vhacd_convexity(
+			float* points, uint pointCount, uint* triangles, uint triangleCount, double* meshVolume, double* hullVolume);
 	}
 }

@@ -215,6 +215,50 @@ namespace Lge.Vhacd
 			return true;
 		}
 
+		private static int _convexityUnavailable;
+
+		/// <summary>
+		/// Ratio of the mesh's own volume to the volume of its convex hull, computed without voxelization
+		/// (a few milliseconds for thousands of triangles). Values near 1 mean the mesh is already convex and
+		/// can be used as a single hull. Thread-safe. Returns false if the input is invalid, the hull is
+		/// degenerate, or the native library predates this function.
+		/// </summary>
+		public static unsafe bool TryGetConvexity(Vector3[] vertices, int[] triangles, out double ratio)
+		{
+			ratio = 0;
+			if (Volatile.Read(ref _convexityUnavailable) != 0 || !ValidateInput(vertices, triangles))
+			{
+				return false;
+			}
+
+			try
+			{
+				double meshVolume, hullVolume;
+				int result;
+				fixed (Vector3* pv = vertices)
+				fixed (int* pt = triangles)
+				{
+					result = VhacdNative.vhacd_convexity(
+						(float*)pv, (uint)vertices.Length, (uint*)pt, (uint)(triangles.Length / 3), &meshVolume, &hullVolume);
+				}
+
+				if (result != 0 || !(hullVolume > 0) || double.IsNaN(meshVolume))
+				{
+					return false;
+				}
+				ratio = meshVolume / hullVolume;
+				return true;
+			}
+			catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException || e is BadImageFormatException)
+			{
+				if (Interlocked.Exchange(ref _convexityUnavailable, 1) == 0)
+				{
+					Debug.LogWarning($"[Lge.Vhacd] vhacd_convexity is unavailable ({e.GetType().Name}); convexity checks are disabled.");
+				}
+				return false;
+			}
+		}
+
 		private static unsafe int Compute(IntPtr handle, Vector3[] vertices, int[] triangles, ref VhacdParameters parameters)
 		{
 			// Vector3 is three contiguous floats; int[] has the same layout as uint[].
