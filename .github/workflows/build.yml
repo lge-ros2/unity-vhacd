@@ -1,0 +1,119 @@
+name: build
+
+on:
+  push:
+    branches: [main, 'feature/**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    # Built on the oldest runner image so the library also loads on older glibc.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Configure
+        run: cmake -S native -B build -DBUILD_TESTS=ON -DBUILD_TOOLS=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build -j
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Exported symbols
+        run: |
+          nm -D --defined-only build/liblge_vhacd.so
+          test -z "$(nm -D --defined-only build/liblge_vhacd.so | awk '$2 == "T" || $2 == "D" || $2 == "B" || $2 == "W" {print $3}' | grep -v '^lge_vhacd_' || true)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: build/liblge_vhacd.so
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Configure
+        run: cmake -S native -B build -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --config Release -j
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: build/Release/lge_vhacd.dll
+
+  # A v* tag publishes the libraries twice: as GitHub release assets and inside the commit behind the upm/v* tag.
+  # main only carries the sources; the upm/* commit adds the binaries and their .meta files to the package
+  # (Runtime/Plugins/linux/x86_64, Runtime/Plugins/windows/x86_64) so that a plain UPM git URL
+  # ("...git?path=/packages/com.lge-ros2.vhacd#upm/v0.1.0") is complete.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 0
+      - name: Tag matches package.json
+        run: |
+          pkg=$(python3 -c "import json;print(json.load(open('packages/com.lge-ros2.vhacd/package.json'))['version'])")
+          if [ "v$pkg" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version $pkg"
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          changelog=packages/com.lge-ros2.vhacd/CHANGELOG.md
+          # The "## [x.y.z]" section of this version, without its heading.
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' "$changelog" > release_notes.md
+          if ! grep -q '[^[:space:]]' release_notes.md; then
+            echo "CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          {
+            echo
+            echo "UPM: \`https://github.com/${GITHUB_REPOSITORY}.git?path=/packages/com.lge-ros2.vhacd#upm/${GITHUB_REF_NAME}\`"
+          } >> release_notes.md
+          cat release_notes.md
+      - name: Commit the binaries and tag upm/${{ github.ref_name }}
+        run: |
+          package=packages/com.lge-ros2.vhacd
+          templates="$package/Plugins~/meta-templates"
+          linux="$package/Runtime/Plugins/linux/x86_64"
+          windows="$package/Runtime/Plugins/windows/x86_64"
+          mkdir -p "$linux" "$windows"
+          cp dist/linux-x86_64/liblge_vhacd.so "$linux/"
+          cp dist/windows-x86_64/lge_vhacd.dll "$windows/"
+          cp "$templates/liblge_vhacd.so.meta" "$linux/"
+          cp "$templates/lge_vhacd.dll.meta" "$windows/"
+          # .meta files of the Plugins/linux/x86_64 and Plugins/windows/x86_64 folders (Runtime/Plugins.meta, ...)
+          cp -r "$templates/folders/." "$package/Runtime/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$package/Runtime/Plugins" "$package/Runtime/Plugins.meta"
+          git commit -m "release: ${GITHUB_REF_NAME} with prebuilt libraries"
+          git tag "upm/${GITHUB_REF_NAME}"
+          git push origin "upm/${GITHUB_REF_NAME}"
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_notes.md
+          files: |
+            dist/linux-x86_64/liblge_vhacd.so
+            dist/windows-x86_64/lge_vhacd.dll

@@ -1,0 +1,22 @@
+{
+	"name": "com.lge-ros2.vhacd",
+	"version": "0.1.0",
+	"displayName": "V-HACD 4.1",
+	"description": "Approximate convex decomposition for Unity based on V-HACD 4.1 (Linux and Windows x86_64). Thread-safe API that does not touch UnityEngine.Mesh, plus a content-addressed on-disk cache for decomposition results.",
+	"unity": "6000.6",
+	"license": "MIT",
+	"author": {
+		"name": "LG Electronics",
+		"url": "https://github.com/lge-ros2"
+	},
+	"keywords": [
+		"vhacd",
+		"v-hacd",
+		"convex",
+		"decomposition",
+		"collider",
+		"physics",
+		"linux",
+		"windows"
+	]
+}

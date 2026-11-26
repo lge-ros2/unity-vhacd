@@ -1,0 +1,14 @@
+# CMake / native build
+build/
+build-*/
+native/build/
+*.o
+*.a
+
+# Editor
+.vscode/
+.idea/
+
+# Prebuilt libraries and their .meta: built by CI and only committed on the upm/v* release commits (git add -f)
+packages/**/Runtime/Plugins/**
+packages/**/Runtime/Plugins.meta

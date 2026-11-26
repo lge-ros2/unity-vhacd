@@ -1,0 +1,6 @@
+{
+	global:
+		lge_vhacd_*;
+	local:
+		*;
+};
