@@ -1,4 +1,5 @@
-// Tests of the lge_vhacd C ABI: hull counts of simple shapes, concurrent handles, cancel, argument checks.
+// Tests of the lge_vhacd C ABI: hull counts of simple shapes, concurrent handles, cancel, argument checks,
+// and vhacd_convexity() volume ratios.
 #include "lge_vhacd.h"
 
 #include <atomic>
@@ -7,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #define CHECK(cond)                                                                        \
@@ -60,7 +62,7 @@ Mesh MakeLPrism() {
 	}
 	// The polygon is convex as seen from vertex 0, so a fan triangulates it.
 	for (uint32_t i = 1; i + 1 < 6; ++i) {
-		m.triangles.insert(m.triangles.end(), {0, i + 6, i + 1 + 6}); // top (z = 1), counter clockwise seen from +z
+		m.triangles.insert(m.triangles.end(), {6, i + 6, i + 1 + 6}); // top (z = 1), counter clockwise seen from +z
 		m.triangles.insert(m.triangles.end(), {0, i + 1, i}); // bottom (z = 0), reversed
 	}
 	for (uint32_t i = 0; i < 6; ++i) {
@@ -295,6 +297,59 @@ void TestInvalidArguments() {
 	std::puts("argument checks ok");
 }
 
+double ConvexityRatio(const Mesh& m) {
+	double meshVolume = -1.0, hullVolume = -1.0;
+	const int code = vhacd_convexity(m.points.data(), static_cast<uint32_t>(m.points.size() / 3), m.triangles.data(),
+		static_cast<uint32_t>(m.triangles.size() / 3), &meshVolume, &hullVolume);
+	CHECK(code == LGE_VHACD_OK);
+	CHECK(meshVolume > 0.0 && hullVolume > 0.0);
+	return meshVolume / hullVolume;
+}
+
+void TestConvexity() {
+	// Box 2x4x6: both volumes are exact, the mesh is its own hull.
+	const Mesh box = MakeBox(1.0f, 2.0f, 3.0f);
+	double meshVolume = 0.0, hullVolume = 0.0;
+	CHECK(vhacd_convexity(box.points.data(), 8, box.triangles.data(), 12, &meshVolume, &hullVolume) == LGE_VHACD_OK);
+	CHECK(std::fabs(meshVolume - 48.0) < 1e-6);
+	CHECK(std::fabs(hullVolume - 48.0) < 1e-6);
+
+	// Winding does not matter: the volume is an absolute value.
+	Mesh flipped = box;
+	for (size_t i = 0; i < flipped.triangles.size(); i += 3) {
+		std::swap(flipped.triangles[i + 1], flipped.triangles[i + 2]);
+	}
+	CHECK(std::fabs(ConvexityRatio(flipped) - 1.0) < 1e-9);
+
+	// L prism: area 3 against a hull area of 3.5.
+	CHECK(std::fabs(ConvexityRatio(MakeLPrism()) - 3.0 / 3.5) < 1e-6);
+
+	// Torus: far from convex.
+	CHECK(ConvexityRatio(MakeTorus(32, 16, 1.0f, 0.25f)) < 0.75);
+
+	// Argument checks.
+	const uint32_t nPts = 8, nTris = 12;
+	CHECK(vhacd_convexity(nullptr, nPts, box.triangles.data(), nTris, &meshVolume, &hullVolume) == LGE_VHACD_ERR_INVALID_ARG);
+	CHECK(vhacd_convexity(box.points.data(), nPts, nullptr, nTris, &meshVolume, &hullVolume) == LGE_VHACD_ERR_INVALID_ARG);
+	CHECK(vhacd_convexity(box.points.data(), nPts, box.triangles.data(), nTris, nullptr, &hullVolume) == LGE_VHACD_ERR_INVALID_ARG);
+	CHECK(vhacd_convexity(box.points.data(), nPts, box.triangles.data(), nTris, &meshVolume, nullptr) == LGE_VHACD_ERR_INVALID_ARG);
+	CHECK(vhacd_convexity(box.points.data(), 3, box.triangles.data(), nTris, &meshVolume, &hullVolume) == LGE_VHACD_ERR_INVALID_ARG);
+	CHECK(vhacd_convexity(box.points.data(), nPts, box.triangles.data(), 3, &meshVolume, &hullVolume) == LGE_VHACD_ERR_INVALID_ARG);
+	Mesh outOfRange = box;
+	outOfRange.triangles[5] = nPts;
+	CHECK(vhacd_convexity(outOfRange.points.data(), nPts, outOfRange.triangles.data(), nTris, &meshVolume, &hullVolume) ==
+		LGE_VHACD_ERR_INVALID_ARG);
+
+	// Coplanar points have no 3D hull.
+	Mesh flat = box;
+	for (size_t i = 2; i < flat.points.size(); i += 3) {
+		flat.points[i] = 0.0f;
+	}
+	const int flatCode = vhacd_convexity(flat.points.data(), nPts, flat.triangles.data(), nTris, &meshVolume, &hullVolume);
+	CHECK(flatCode == LGE_VHACD_ERR_COMPUTE_FAILED);
+	std::puts("convexity ok");
+}
+
 } // namespace
 
 int main() {
@@ -304,6 +359,7 @@ int main() {
 	TestConcave();
 	TestConcurrent();
 	TestCancel();
+	TestConvexity();
 	std::puts("all tests passed");
 	return 0;
 }
