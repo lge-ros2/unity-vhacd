@@ -1,5 +1,5 @@
 {
-	"name": "Lge.Vhacd.Tests.Editor",
+	"name": "Lge.Vhacd.Editor.Tests",
 	"rootNamespace": "Lge.Vhacd.Tests",
 	"references": [
 		"Lge.Vhacd",

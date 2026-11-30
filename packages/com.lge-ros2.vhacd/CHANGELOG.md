@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Test assembly renamed to `Lge.Vhacd.Editor.Tests` (Unity package naming convention).
+
 ## [0.1.2]
 
 - EditMode tests (`Tests/Editor`, assembly `Lge.Vhacd.Tests.Editor`): parameter layout and defaults, `VhacdCache` keys, round trip, corruption handling, LRU timestamp and trimming, and native `TryGetConvexity` / `Decompose` checks. Run them by listing the package in the project's `testables`.
