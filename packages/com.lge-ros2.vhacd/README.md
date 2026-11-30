@@ -152,6 +152,16 @@ per hull: uint32 vertexCount  uint32 indexCount  double volume  float[vertexCoun
 - All IO errors are swallowed (one warning is logged); caching is purely an optimization.
 - Hashing assumes a little-endian host (x86_64).
 
+## Tests
+
+EditMode tests live in `Tests/Editor`. To see them in the Unity Test Runner, add the package to the project's `testables` in `Packages/manifest.json`:
+
+```json
+"testables": ["com.lge-ros2.vhacd"]
+```
+
+The native tests run with `ctest` (see the repository README).
+
 ## License
 
 MIT. V-HACD is BSD-3-Clause, see `Third Party Notices.md`.

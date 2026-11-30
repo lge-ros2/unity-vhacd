@@ -1,6 +1,6 @@
 {
 	"name": "com.lge-ros2.vhacd",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"displayName": "V-HACD 4.1",
 	"description": "Approximate convex decomposition for Unity based on V-HACD 4.1 (Linux and Windows x86_64). Thread-safe API that does not touch UnityEngine.Mesh, plus a content-addressed on-disk cache for decomposition results.",
 	"unity": "6000.6",
